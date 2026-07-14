@@ -501,6 +501,7 @@ class Game {
     this.itemTimer=0;this.obstacleTimer=0;this.shakeAmount=0;
     this.starsJustEarned=0;this.starsEarnedAlpha=0;
     this.items=[];this.obstacles=[];this.particles.particles=[];
+    this._obstacleSeq=0; // 障碍物序号，用于交替留空
 
     const baseY=this.bottomBoundary-30, restDist=12;
     const numSegs=Math.floor((this.bottomBoundary-this.topBoundary)*0.22/restDist);
@@ -665,12 +666,20 @@ class Game {
 
   _spawnObstacle() {
     const cfg=DIFFICULTY_CONFIG[this.difficulty];
-    const minW=this.cw*0.25, maxW=this.cw*0.90;
+    // 宽度限制：30%~75% 屏幕宽，永远留出至少 25% 空隙
+    const minW=this.cw*0.30, maxW=this.cw*0.72;
     const w=minW+this._rnd()*(maxW-minW);
     const h=22+this._rnd()*18;
-    const maxX=this.cw-w;
-    const x=maxX>0?this._rnd()*maxX:0;
-    const y=-h-this._rnd()*80;
+    // 交替靠左/靠右，保证每两个相邻障碍物空隙错开
+    this._obstacleSeq++;
+    const gapSide=this._obstacleSeq%2; // 0=靠右(左侧留空), 1=靠左(右侧留空)
+    const gapW=this.cw-w; // 总空隙宽度
+    const x=gapSide===0 ? gapW*0.2 : gapW*0.8; // 空隙偏左或偏右
+    // 与上一个障碍物的最小纵向间距
+    const lastObs=this.obstacles.length>0?this.obstacles[this.obstacles.length-1]:null;
+    const minSpacing=this.ch*0.18; // 至少间隔 18% 屏幕高度
+    const baseY=-h-this._rnd()*50;
+    const y=(lastObs && lastObs.y<minSpacing+baseY+h) ? lastObs.y-minSpacing : baseY;
     const vy=cfg.obstacleSpeed[0]+this._rnd()*(cfg.obstacleSpeed[1]-cfg.obstacleSpeed[0]);
     this.obstacles.push(new Obstacle(x,y,w,h,vy));
   }
