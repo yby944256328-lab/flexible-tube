@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<title>一根筋 - 休闲小游戏</title>
+<title>疯狂一根筋 - 休闲小游戏</title>
 <style>
   *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
   html,body{width:100%;height:100%;overflow:hidden;background:#1a1a2e;font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -36,19 +36,19 @@
 
 <script>
 // ============================================================
-//  《一根筋》- 2D 竖屏休闲小游戏 v2.0
+//  《疯狂一根筋》- 2D 竖屏休闲小游戏 v2.0
 //  新增：难度选择 | 星星收集 | 头像定制 | 难度梯度
 // ============================================================
 
 // ==================== 常量 & 配置 ====================
 
-// 难度配置
+// 难度配置（整体难度上调）
 const DIFFICULTY_CONFIG = {
-  1: { label:'轻松',   desc:'悠闲体验·轻松通关',       bonusSegs:[4,6], bombChance:0.05, itemInterval:1.6, obstacleInterval:5.5, obstacleSpeed:[35,55], itemSpeed:[70,110], starsEarned:1 },
-  2: { label:'简单',   desc:'稍有挑战·循序渐进',       bonusSegs:[3,5], bombChance:0.10, itemInterval:1.3, obstacleInterval:4.2, obstacleSpeed:[45,65], itemSpeed:[80,120], starsEarned:2 },
-  3: { label:'普通',   desc:'均衡对抗·步步为营',       bonusSegs:[2,4], bombChance:0.18, itemInterval:1.0, obstacleInterval:3.0, obstacleSpeed:[55,80], itemSpeed:[90,140], starsEarned:3 },
-  4: { label:'困难',   desc:'危机四伏·极限操作',       bonusSegs:[2,3], bombChance:0.28, itemInterval:0.75,obstacleInterval:2.0, obstacleSpeed:[70,95], itemSpeed:[110,160],starsEarned:4 },
-  5: { label:'地狱',   desc:'满屏炸弹·寸步难行！',     bonusSegs:[1,2], bombChance:0.40, itemInterval:0.50,obstacleInterval:1.2, obstacleSpeed:[85,115],itemSpeed:[130,190],starsEarned:5 },
+  1: { label:'轻松',   desc:'悠闲体验·轻松通关',       bonusSegs:[3,5], bombChance:0.08, itemInterval:1.4, obstacleInterval:4.8, obstacleSpeed:[40,60], itemSpeed:[80,120], starsEarned:1 },
+  2: { label:'简单',   desc:'稍有挑战·循序渐进',       bonusSegs:[2,4], bombChance:0.15, itemInterval:1.1, obstacleInterval:3.6, obstacleSpeed:[50,72], itemSpeed:[90,135], starsEarned:2 },
+  3: { label:'普通',   desc:'均衡对抗·步步为营',       bonusSegs:[2,3], bombChance:0.22, itemInterval:0.85,obstacleInterval:2.6, obstacleSpeed:[62,88], itemSpeed:[105,155],starsEarned:3 },
+  4: { label:'困难',   desc:'危机四伏·极限操作',       bonusSegs:[1,3], bombChance:0.33, itemInterval:0.65,obstacleInterval:1.7, obstacleSpeed:[78,105],itemSpeed:[125,175],starsEarned:4 },
+  5: { label:'地狱',   desc:'满屏炸弹·寸步难行！',     bonusSegs:[1,2], bombChance:0.45, itemInterval:0.42,obstacleInterval:1.0, obstacleSpeed:[95,130],itemSpeed:[150,210],starsEarned:5 },
 };
 
 // 头像样式
@@ -170,13 +170,16 @@ class SoftHose {
       this.particles.push({x:cx,y:baseY-i*restDist,ox:cx,oy:baseY-i*restDist,pinned:i===0});
     }
     this.headTargetX=cx; this.headTargetY=baseY-numSegments*restDist;
-    this.isDragging=false; this._lastCollectTime=0;
+    this.isDragging=false; this._lastCollectTime=0; this._stunTimer=0;
   }
   get head(){ return this.particles[this.particles.length-1]; }
   get base(){ return this.particles[0]; }
   get headY(){ return this.head.y; }
   get headX(){ return this.head.x; }
-  setHeadTarget(tx,ty){ this.headTargetX=tx; this.headTargetY=ty; this.isDragging=true; }
+  setHeadTarget(tx,ty){
+    if(this._stunTimer>0) return; // 晕眩期间完全无法操控
+    this.headTargetX=tx; this.headTargetY=ty; this.isDragging=true;
+  }
   clearHeadTarget(){ this.isDragging=false; }
   addSegments(count) {
     for(let i=0;i<count;i++) { const h=this.head; this.particles.push({x:h.x,y:h.y-this.restDistance,ox:h.x,oy:h.y-this.restDistance,pinned:false}); }
@@ -199,23 +202,37 @@ class SoftHose {
     }
   }
   applyObstacleForce(obstacle) {
-    const m=2, oL=obstacle.x-m, oR=obstacle.x+obstacle.w+m, oT=obstacle.y, oB=obstacle.y+obstacle.h;
-    const checkN=Math.min(8,this.particles.length);
+    const m=8, oL=obstacle.x-m, oR=obstacle.x+obstacle.w+m, oT=obstacle.y, oB=obstacle.y+obstacle.h;
+    const checkN=Math.min(12,this.particles.length);
     for(let i=this.particles.length-checkN;i<this.particles.length;i++) {
       const p=this.particles[i]; if(p.pinned) continue;
       if(p.x>oL&&p.x<oR&&p.y>oT&&p.y<oB){ p.y=oB; p.oy=Math.max(p.oy,p.y); }
     }
   }
 
-  // 头部绝对不能穿过障碍物——最终强制检查
-  _blockHeadFromObstacles(obstacles) {
+  // 头部绝对不能穿过障碍物——带眩晕惩罚，被压后短暂无法上移
+  _blockHeadFromObstacles(obstacles, dt) {
     const h=this.head;
+    // 眩晕计时衰减
+    if(this._stunTimer>0){ this._stunTimer-=dt; }
+    let blocked=false;
     for(const obs of obstacles) {
-      const m=6, oL=obs.x-m, oR=obs.x+obs.w+m, oT=obs.y, oB=obs.y+obs.h;
+      const m=14, oL=obs.x-m, oR=obs.x+obs.w+m, oT=obs.y-6, oB=obs.y+obs.h;
       if(h.x>oL&&h.x<oR&&h.y>oT&&h.y<oB){
-        h.y=oB+4; h.oy=h.y;
-        if(this.isDragging){ this.headTargetY=h.y; } // 同步拖拽目标，防止玩家硬穿
+        h.y=oB+10; h.oy=h.y;
+        this.headTargetY=h.y; // 拖拽目标强制同步
+        blocked=true; break;
       }
+    }
+    // 被压一次触发晕眩 0.9 秒
+    if(blocked){
+      this._stunTimer=0.9;
+      this.isDragging=false; // 立即打断拖拽
+    }
+    if(this._stunTimer>0){
+      // 晕眩期间头部持续被往下猛推，完全无法向上
+      h.y+=140*dt; h.oy=h.y;
+      this.headTargetY=h.y;
     }
   }
   headCollidesWith(item) {
@@ -231,7 +248,7 @@ class SoftHose {
     if(this.isDragging){ const h=this.head,s=0.35; h.x+=(this.headTargetX-h.x)*s; h.y+=(this.headTargetY-h.y)*s; h.ox+=(h.x-h.ox)*0.3; h.oy+=(h.y-h.oy)*0.3; }
     else { const h=this.head; h.x+=(this.base.x-h.x)*0.015; }
     for(const obs of obstacles) this.applyObstacleForce(obs);
-    this._blockHeadFromObstacles(obstacles); // 头部最终强制阻挡
+    this._blockHeadFromObstacles(obstacles, step); // 头部阻挡+晕眩惩罚
     this.satisfyConstraints(5);
   }
 
@@ -265,6 +282,12 @@ class SoftHose {
     // 头部
     const h=this.head, hR=14;
     ctx.save();
+    // 晕眩红光
+    if(this._stunTimer>0){
+      ctx.beginPath();ctx.arc(h.x,h.y,hR+8,0,Math.PI*2);
+      const alpha=Math.min(0.5,this._stunTimer*0.7);
+      ctx.fillStyle=`rgba(255,60,60,${alpha})`;ctx.fill();
+    }
     // 头部外圈
     ctx.beginPath();ctx.arc(h.x,h.y,hR+3,0,Math.PI*2);
     ctx.fillStyle='rgba(255,255,255,0.25)';ctx.fill();
@@ -272,7 +295,15 @@ class SoftHose {
     const hGrad=ctx.createRadialGradient(h.x-3,h.y-3,0,h.x,h.y,hR);
     hGrad.addColorStop(0,'#FFFDE7');hGrad.addColorStop(1,'#FFE0B2');
     ctx.fillStyle=hGrad;ctx.fill();
-    ctx.strokeStyle='rgba(0,0,0,0.15)';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.strokeStyle=this._stunTimer>0?'rgba(255,60,60,0.8)':'rgba(0,0,0,0.15)';
+    ctx.lineWidth=this._stunTimer>0?2.5:1.5;ctx.stroke();
+    // 晕眩星星
+    if(this._stunTimer>0){
+      ctx.fillStyle='#FFD740';ctx.font='bold 10px "PingFang SC","Microsoft YaHei",sans-serif';ctx.textAlign='center';
+      const wobX=Math.sin(faceTime*12)*3,wobY=Math.cos(faceTime*10)*2;
+      ctx.fillText('💫',h.x-hR-4+wobX,h.y-hR-2+wobY);
+      ctx.fillText('💫',h.x+hR+4-wobX,h.y-hR+2-wobY);
+    }
 
     // 画脸
     this._drawFace(ctx,h.x,h.y,hR,headStyleId,customImg,faceTime);
@@ -841,7 +872,7 @@ class Game {
     const titleY=this.ch*0.12;
     ctx.fillStyle='#FFF';ctx.font=`bold ${this.cw*0.1}px "PingFang SC","Microsoft YaHei",sans-serif`;ctx.textAlign='center';
     ctx.shadowColor='rgba(255,200,50,0.6)';ctx.shadowBlur=20;
-    ctx.fillText('🪠 一根筋',cx,titleY);
+    ctx.fillText('🪠 疯狂一根筋',cx,titleY);
     ctx.shadowBlur=0;
 
     // 副标题
